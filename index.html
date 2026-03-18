@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitácora Digital - Primera Infancia</title>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafaf9;
+            color: #292524;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        .main-slider {
+            display: flex;
+            width: 600vw;
+            transition: transform 0.6s ease;
+            min-height: calc(100vh - 64px);
+        }
+
+        .slide-view {
+            width: 100vw;
+            min-height: 100vh;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            height: 350px;
+        }
+
+        .nav-active {
+            background-color: #f0fdfa;
+            color: #0f766e;
+            font-weight: 600;
+            border-bottom: 3px solid #0d9488;
+        }
+
+        .ria-step-active { background-color: #0d9488; color: white; }
+        .ria-step-inactive { background-color: #f5f5f4; color: #a8a29e; }
+
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: white;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="loader" class="loading-overlay">
+    <p>Cargando...</p>
+</div>
+
+<nav class="fixed top-0 w-full bg-white border-b z-50">
+    <div class="flex gap-2 p-2">
+        <button onclick="app.move(0)" class="nav-btn nav-active">Inicio</button>
+        <button onclick="app.move(3)" class="nav-btn">Dashboard</button>
+        <button onclick="app.move(5)" class="nav-btn">Notas</button>
+    </div>
+</nav>
+
+<div class="main-slider mt-16" id="main-slider">
+
+    <section class="slide-view justify-center items-center">
+        <h1>Bitácora Digital</h1>
+    </section>
+
+    <section class="slide-view"></section>
+    <section class="slide-view"></section>
+
+    <section class="slide-view">
+        <div class="chart-container">
+            <canvas id="indicadoresChart"></canvas>
+        </div>
+    </section>
+
+    <section class="slide-view"></section>
+
+    <section class="slide-view">
+        <button onclick="app.addNote()">Nueva nota</button>
+        <div id="notes-container"></div>
+    </section>
+
+</div>
+
+<script>
+window.app = {
+
+    currentIndex: 0,
+    chart: null,
+
+    state: {
+        metrics: { vacunacion: 65, registro: 90, peso: 42 },
+        notes: []
+    },
+
+    init() {
+
+        const saved = localStorage.getItem('bitacora_data');
+        if (saved) {
+            this.state = JSON.parse(saved);
+        }
+
+        this.renderChart();
+        this.updateUI();
+        this.renderNotes();
+
+        document.getElementById('loader').style.display = 'none';
+    },
+
+    save() {
+        localStorage.setItem('bitacora_data', JSON.stringify(this.state));
+    },
+
+    updateUI() {
+        if (this.chart) {
+            this.chart.data.datasets[1].data = [
+                this.state.metrics.vacunacion,
+                this.state.metrics.registro,
+                this.state.metrics.peso
+            ];
+            this.chart.update();
+        }
+    },
+
+    updateMetric(key) {
+        let val = prompt("Nuevo valor (0-100):");
+
+        if (val === null) return;
+
+        val = parseInt(val);
+
+        if (!isNaN(val) && val >= 0 && val <= 100) {
+            this.state.metrics[key] = val;
+            this.updateUI();
+            this.save();
+        }
+    },
+
+    renderNotes() {
+        const c = document.getElementById('notes-container');
+        c.innerHTML = '';
+
+        this.state.notes.forEach(n => {
+            const div = document.createElement('div');
+            div.innerHTML = `
+                <p>${n.text}</p>
+                <button onclick="app.deleteNote(${n.id})">Eliminar</button>
+            `;
+            c.appendChild(div);
+        });
+    },
+
+    addNote() {
+        const text = prompt("Escribe nota:");
+
+        if (!text) return;
+
+        this.state.notes.push({
+            id: Date.now(),
+            text
+        });
+
+        this.renderNotes();
+        this.save();
+    },
+
+    deleteNote(id) {
+        this.state.notes = this.state.notes.filter(n => n.id !== id);
+        this.renderNotes();
+        this.save();
+    },
+
+    move(i) {
+        document.getElementById('main-slider').style.transform =
+            `translateX(-${i * 100}vw)`;
+    },
+
+    renderChart() {
+
+        const canvas = document.getElementById('indicadoresChart');
+        if (!canvas) return;
+
+        const ctx = canvas.getContext('2d');
+
+        this.chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Vacunación', 'Registro', 'Peso'],
+                datasets: [
+                    { label: 'Meta', data: [95,100,90] },
+                    { label: 'Actual', data: [0,0,0] }
+                ]
+            },
+            options: {
+                responsive: true
+            }
+        });
+    }
+};
+
+window.onload = () => app.init();
+</script>
+
+</body>
+</html>
